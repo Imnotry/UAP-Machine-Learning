@@ -1,14 +1,15 @@
 
 import streamlit as st
+import streamlit.components.v1 as components
 import pandas as pd
 import numpy as np
 import joblib
 import tensorflow as tf
 from pathlib import Path
 
-# ==================================================
+# =========================================================
 # 1. KONFIGURASI
-# ==================================================
+# =========================================================
 
 st.set_page_config(
     page_title="Airline Passenger Satisfaction",
@@ -21,13 +22,15 @@ BASE_DIR = Path(__file__).resolve().parent
 
 TRAIN_PATH = BASE_DIR / "Dataset" / "airline_passenger_satisfaction" / "train.csv"
 TEST_PATH = BASE_DIR / "Dataset" / "airline_passenger_satisfaction" / "test.csv"
+
 PREPROCESSOR_PATH = BASE_DIR / "preprocessor.pkl"
 MLP_PATH = BASE_DIR / "models" / "mlp_model.keras"
 XGB_PATH = BASE_DIR / "models" / "xgb_model.pkl"
 
-# ==================================================
-# 2. HASIL EVALUASI TRAINING TERBARU
-# ==================================================
+
+# =========================================================
+# 2. HASIL EVALUASI MODEL
+# =========================================================
 
 evaluation_results = pd.DataFrame({
     "Model": ["MLP", "XGBoost"],
@@ -35,142 +38,382 @@ evaluation_results = pd.DataFrame({
     "Precision": [0.9734110362, 0.9730267922],
     "Recall": [0.9374725949, 0.9427343681],
     "F1-Score": [0.9551038642, 0.9576410850],
-    "Training Time": [16.909369, 1.914953]
+    "Training Time (s)": [16.909369, 1.914953]
 })
 
 confusion_matrices = {
-    "MLP": pd.DataFrame(
-        [[14281, 292], [713, 10690]],
-        index=["Neutral/Dissatisfied", "Satisfied"],
-        columns=["Prediksi Neutral/Dissatisfied", "Prediksi Satisfied"]
-    ),
-    "XGBoost": pd.DataFrame(
-        [[14275, 298], [653, 10750]],
-        index=["Neutral/Dissatisfied", "Satisfied"],
-        columns=["Prediksi Neutral/Dissatisfied", "Prediksi Satisfied"]
-    )
+    "MLP": np.array([
+        [14281, 292],
+        [713, 10690]
+    ]),
+    "XGBoost": np.array([
+        [14275, 298],
+        [653, 10750]
+    ])
 }
 
-# ==================================================
-# 3. TAMPILAN
-# ==================================================
+
+# =========================================================
+# 3. CSS GLOBAL
+# =========================================================
 
 st.markdown("""
 <style>
-.block-container {
-    max-width: 1250px;
-    padding-top: 2rem;
-    padding-bottom: 2rem;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'Inter', sans-serif;
 }
+
+.stApp {
+    background: #0A0B0D;
+    color: #F5F5F5;
+}
+
+[data-testid="stHeader"] {
+    background: #0A0B0D;
+}
+
 [data-testid="stSidebar"] {
-    border-right: 1px solid rgba(120,130,145,0.2);
+    background: #111316;
+    border-right: 1px solid #292D33;
 }
+
+[data-testid="stSidebar"] * {
+    color: #E5E7EB;
+}
+
+.block-container {
+    max-width: 1320px;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+}
+
+h1, h2, h3 {
+    color: #F5F5F5;
+    font-weight: 500;
+}
+
+p, label {
+    color: #A8ADB5;
+}
+
 [data-testid="stMetric"] {
-    background: var(--secondary-background-color);
-    border: 1px solid rgba(120,130,145,0.2);
-    border-radius: 8px;
-    padding: 14px 16px;
+    background: #15181C;
+    border: 1px solid #292D33;
+    border-radius: 4px;
+    padding: 19px;
 }
-.subtle-text {
-    opacity: 0.72;
-    font-size: 0.94rem;
+
+[data-testid="stMetricLabel"] {
+    color: #9BA2AC;
+    font-size: 13px;
 }
+
+[data-testid="stMetricValue"] {
+    color: #F4F5F6;
+    font-size: 27px;
+    font-weight: 600;
+}
+
+div[data-testid="stForm"] {
+    background: #131619;
+    border: 1px solid #292D33;
+    border-radius: 4px;
+    padding: 22px;
+}
+
+.stTextInput input,
+.stNumberInput input {
+    background: #191D21;
+    color: white;
+}
+
+.stSelectbox div[data-baseweb="select"] > div {
+    background: #191D21;
+    border-color: #343941;
+    color: white;
+}
+
+.stButton > button,
+.stFormSubmitButton > button {
+    background: #DDE5ED;
+    color: #101419;
+    border: 1px solid #DDE5ED;
+    border-radius: 3px;
+    padding: 9px 22px;
+    font-weight: 600;
+    transition: 0.2s;
+}
+
+.stButton > button:hover,
+.stFormSubmitButton > button:hover {
+    background: #FFFFFF;
+    border-color: white;
+    color: #101419;
+}
+
+[data-testid="stDataFrame"] {
+    border: 1px solid #292D33;
+    border-radius: 4px;
+}
+
+hr {
+    border-color: #292D33;
+}
+
+[data-testid="stProgressBar"] > div > div {
+    background: #91AFC9;
+}
+
+.stRadio label {
+    color: #D4D8DE !important;
+}
+
+.section-heading {
+    color: #E7EBEF;
+    font-size: 17px;
+    font-weight: 500;
+    margin-top: 32px;
+    margin-bottom: 16px;
+}
+
+.page-heading {
+    color: #F5F5F5;
+    font-size: 29px;
+    font-weight: 500;
+    margin-bottom: 8px;
+}
+
+.page-description {
+    color: #939BA5;
+    font-size: 13px;
+    line-height: 1.8;
+    margin-bottom: 28px;
+}
+
+.simple-card {
+    background: #15181C;
+    border: 1px solid #292D33;
+    padding: 20px;
+    border-radius: 3px;
+    margin-bottom: 12px;
+}
+
+.simple-card-title {
+    color: #DDE5ED;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 9px;
+}
+
+.simple-card-text {
+    color: #969EA8;
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+.chart-row {
+    margin-bottom: 23px;
+}
+
+.chart-label {
+    display: flex;
+    justify-content: space-between;
+    color: #B9C0C9;
+    font-size: 12px;
+    margin-bottom: 9px;
+}
+
+.chart-track {
+    height: 7px;
+    width: 100%;
+    background: #292E34;
+    overflow: hidden;
+}
+
+.chart-fill {
+    height: 7px;
+    background: #8EA9C1;
+}
+
+.result-box {
+    background: #15191D;
+    border: 1px solid #343A42;
+    border-left: 3px solid #91AFC9;
+    padding: 22px;
+    margin-top: 20px;
+}
+
+.result-heading {
+    color: #939DA8;
+    font-size: 12px;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+}
+
+.result-number {
+    color: #E8EDF2;
+    font-size: 32px;
+    font-weight: 500;
+}
+
+.footer {
+    border-top: 1px solid #292D33;
+    margin-top: 55px;
+    padding-top: 20px;
+    text-align: center;
+    color: #737B85;
+    font-size: 11px;
+}
+
+.sidebar-title {
+    font-size: 17px;
+    color: #FFFFFF;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+
+.sidebar-subtitle {
+    font-size: 11px;
+    color: #828B96;
+    line-height: 1.7;
+    margin-top: 7px;
+}
+
+[data-testid="stAlert"] {
+    background: #171C21;
+    border-color: #414B56;
+    color: #E4E9EF;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
-# ==================================================
-# 4. MEMUAT DATASET
-# ==================================================
+
+# =========================================================
+# 4. HELPER TAMPILAN
+# =========================================================
+
+def page_header(title, description):
+    st.markdown(
+        f'<div class="page-heading">{title}</div>',
+        unsafe_allow_html=True
+    )
+    st.markdown(
+        f'<div class="page-description">{description}</div>',
+        unsafe_allow_html=True
+    )
+
+
+def section_title(title):
+    st.markdown(
+        f'<div class="section-heading">{title}</div>',
+        unsafe_allow_html=True
+    )
+
+
+def simple_card(title, description):
+    st.markdown(f"""
+        <div class="simple-card">
+            <div class="simple-card-title">{title}</div>
+            <div class="simple-card-text">{description}</div>
+        </div>
+    """, unsafe_allow_html=True)
+
+
+def horizontal_bar(label, value, percentage, color="#8EA9C1"):
+    percentage = max(0, min(float(percentage), 100))
+
+    st.markdown(f"""
+        <div class="chart-row">
+            <div class="chart-label">
+                <span>{label}</span>
+                <span>{value}</span>
+            </div>
+            <div class="chart-track">
+                <div class="chart-fill"
+                     style="width:{percentage}%; background:{color};">
+                </div>
+            </div>
+        </div>
+    """, unsafe_allow_html=True)
+
+
+# =========================================================
+# 5. LOAD DATASET
+# =========================================================
 
 @st.cache_data
 def load_dataset():
-    if not TRAIN_PATH.exists() or not TEST_PATH.exists():
+    try:
+        train = pd.read_csv(TRAIN_PATH)
+        test = pd.read_csv(TEST_PATH)
+        return train, test
+
+    except Exception:
         return None, None
 
-    train = pd.read_csv(TRAIN_PATH)
-    test = pd.read_csv(TEST_PATH)
 
-    return train, test
-
-
-# ==================================================
-# 5. MEMUAT MODEL
-# ==================================================
+# =========================================================
+# 6. LOAD MODEL
+# =========================================================
 
 @st.cache_resource
 def load_models():
-    required_files = [
-        PREPROCESSOR_PATH,
-        MLP_PATH,
-        XGB_PATH
-    ]
+    try:
+        if not PREPROCESSOR_PATH.exists():
+            return None, None, None
 
-    missing = [
-        str(file.relative_to(BASE_DIR))
-        for file in required_files
-        if not file.exists()
-    ]
+        if not MLP_PATH.exists() or not XGB_PATH.exists():
+            return None, None, None
 
-    if missing:
-        raise FileNotFoundError(
-            "File tidak ditemukan: " + ", ".join(missing)
+        preprocessor = joblib.load(PREPROCESSOR_PATH)
+
+        mlp_model = tf.keras.models.load_model(
+            MLP_PATH
         )
 
-    preprocessor = joblib.load(PREPROCESSOR_PATH)
-    mlp_model = tf.keras.models.load_model(MLP_PATH)
-    xgb_model = joblib.load(XGB_PATH)
+        xgb_model = joblib.load(XGB_PATH)
 
-    return preprocessor, mlp_model, xgb_model
+        return preprocessor, mlp_model, xgb_model
 
-
-train_df, test_df = load_dataset()
-
-try:
-    preprocessor, mlp_model, xgb_model = load_models()
-    model_error = None
-
-except Exception as error:
-    preprocessor = None
-    mlp_model = None
-    xgb_model = None
-    model_error = str(error)
+    except Exception as e:
+        st.error(f"Gagal memuat model: {e}")
+        return None, None, None
 
 
-# ==================================================
-# 6. FUNGSI BANTU
-# ==================================================
+train_data, test_data = load_dataset()
 
-def page_header(title, description):
-    st.title(title)
-    st.markdown(
-        f'<p class="subtle-text">{description}</p>',
-        unsafe_allow_html=True
-    )
-    st.divider()
+preprocessor, mlp_model, xgb_model = load_models()
 
 
-def check_models():
-    if model_error:
-        st.error("Model belum dapat dimuat.")
-        st.code(model_error)
-        return False
-
-    return True
-
+# =========================================================
+# 7. FUNGSI PREDIKSI
+# =========================================================
 
 def predict_passenger(data, model_name):
-    transformed = preprocessor.transform(data)
+
+    input_df = pd.DataFrame([data])
+
+    transformed_data = preprocessor.transform(input_df)
 
     if model_name == "MLP":
+
         probability = float(
             mlp_model.predict(
-                transformed,
+                transformed_data,
                 verbose=0
             ).reshape(-1)[0]
         )
+
     else:
+
         probability = float(
-            xgb_model.predict_proba(transformed)[0][1]
+            xgb_model.predict_proba(
+                transformed_data
+            )[0][1]
         )
 
     prediction = 1 if probability >= 0.5 else 0
@@ -178,402 +421,669 @@ def predict_passenger(data, model_name):
     return prediction, probability
 
 
-# ==================================================
-# 7. SIDEBAR
-# ==================================================
+# =========================================================
+# 8. NAVIGASI DAN CALLBACK
+# =========================================================
+
+def go_to_dashboard():
+    st.session_state.menu = "Dashboard"
+
+
+if "menu" not in st.session_state:
+    st.session_state.menu = "Beranda"
+
+
+# =========================================================
+# 9. SIDEBAR
+# =========================================================
 
 with st.sidebar:
-    st.markdown("## Airline Satisfaction")
-    st.caption("Sistem analisis kepuasan penumpang")
+
+    st.markdown(
+        '<div class="sidebar-title">AIRLINE PROJECT</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="sidebar-subtitle">'
+        'Passenger Satisfaction Classification'
+        '</div>',
+        unsafe_allow_html=True
+    )
 
     st.divider()
 
-    page = st.radio(
-        "Menu Navigasi",
+    menu = st.radio(
+        "NAVIGASI",
         [
+            "Beranda",
             "Dashboard",
             "Prediksi",
             "Evaluasi Model",
             "Tentang"
         ],
-        label_visibility="collapsed"
+        key="menu"
     )
 
     st.divider()
 
-    st.caption("Proyek UAP")
-    st.caption("Praktikum Pembelajaran Mesin")
+    st.caption("UAP MACHINE LEARNING")
+    st.caption("Multilayer Perceptron & XGBoost")
 
 
-# ==================================================
-# 8. HALAMAN DASHBOARD
-# ==================================================
+# =========================================================
+# 10. BERANDA
+# =========================================================
 
-if page == "Dashboard":
+if menu == "Beranda":
+
+    components.html("""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta charset="UTF-8">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: transparent;
+            font-family: Arial, sans-serif;
+        }
+
+        .hero {
+            height: 510px;
+            background:
+                radial-gradient(
+                    ellipse at 75% 20%,
+                    #343A40 0%,
+                    transparent 35%
+                ),
+                radial-gradient(
+                    ellipse at 15% 85%,
+                    #20262C 0%,
+                    transparent 40%
+                ),
+                linear-gradient(
+                    135deg,
+                    #181B1F,
+                    #08090B 70%
+                );
+
+            border: 1px solid #282D33;
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+
+            padding: 40px 25px;
+
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 2;
+            max-width: 850px;
+        }
+
+        .hero-small {
+            color: #AAB5C0;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 5px;
+            margin-bottom: 30px;
+        }
+
+        .hero-title {
+            color: #FFFFFF;
+            font-size: 55px;
+            font-weight: 400;
+            line-height: 1.15;
+            letter-spacing: -2px;
+            margin-bottom: 22px;
+        }
+
+        .hero-description {
+            color: #A7ADB5;
+            font-size: 14px;
+            line-height: 1.9;
+            max-width: 700px;
+            margin: auto;
+        }
+
+        .hero-note {
+            color: #87919C;
+            font-size: 10px;
+            letter-spacing: 3px;
+            margin-top: 55px;
+        }
+
+        .shape {
+            position: absolute;
+            width: 300px;
+            height: 550px;
+            background: linear-gradient(145deg, #41464D, #171A1E);
+            opacity: 0.22;
+            transform: rotate(28deg);
+            left: -170px;
+            top: 100px;
+        }
+
+        .shape2 {
+            position: absolute;
+            width: 300px;
+            height: 450px;
+            background: #555B62;
+            opacity: 0.13;
+            transform: rotate(-35deg);
+            right: -130px;
+            bottom: -250px;
+        }
+
+        @media(max-width: 700px) {
+            .hero-title {
+                font-size: 36px;
+            }
+
+            .hero-description {
+                font-size: 12px;
+            }
+
+            .hero-note {
+                font-size: 8px;
+                letter-spacing: 1px;
+            }
+        }
+    </style>
+    </head>
+
+    <body>
+
+        <div class="hero">
+
+            <div class="shape"></div>
+            <div class="shape2"></div>
+
+            <div class="hero-content">
+
+                <div class="hero-small">
+                    MACHINE LEARNING PROJECT
+                </div>
+
+                <div class="hero-title">
+                    Airline Passenger<br>
+                    Satisfaction
+                </div>
+
+                <div class="hero-description">
+                    Sistem klasifikasi tingkat kepuasan penumpang
+                    pesawat menggunakan Multilayer Perceptron
+                    dan XGBoost. Analisis data dan hasil prediksi
+                    dalam satu aplikasi.
+                </div>
+
+                <div class="hero-note">
+                    DATA ANALYSIS &nbsp; / &nbsp;
+                    CLASSIFICATION &nbsp; / &nbsp;
+                    PREDICTION
+                </div>
+
+            </div>
+        </div>
+
+    </body>
+    </html>
+    """, height=530, scrolling=False)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    col1, col2, col3 = st.columns([1, 1, 1])
+
+    with col2:
+        st.button(
+            "Mulai Analisis",
+            use_container_width=True,
+            on_click=go_to_dashboard
+        )
+
+    section_title("Tentang Sistem")
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        simple_card(
+            "01 — Dashboard",
+            "Menampilkan informasi dataset, distribusi kepuasan "
+            "penumpang, dan ringkasan hasil penelitian."
+        )
+
+    with col2:
+        simple_card(
+            "02 — Prediksi",
+            "Melakukan klasifikasi tingkat kepuasan penumpang "
+            "menggunakan model MLP atau XGBoost."
+        )
+
+    with col3:
+        simple_card(
+            "03 — Evaluasi",
+            "Membandingkan performa kedua model berdasarkan "
+            "Accuracy, Precision, Recall, dan F1-Score."
+        )
+
+
+# =========================================================
+# 11. DASHBOARD
+# =========================================================
+
+elif menu == "Dashboard":
 
     page_header(
         "Dashboard",
-        "Ringkasan dataset dan hasil pengembangan model prediksi kepuasan penumpang."
+        "Ringkasan dataset dan hasil klasifikasi tingkat "
+        "kepuasan penumpang pesawat."
     )
 
-    if train_df is None or test_df is None:
-        st.warning(
-            "Dataset tidak ditemukan. Periksa folder Dataset."
+    if train_data is None or test_data is None:
+
+        st.error(
+            "Dataset tidak ditemukan. Periksa lokasi file dataset."
         )
 
     else:
-        total_data = len(train_df) + len(test_df)
 
-        feature_columns = [
-            column for column in train_df.columns
-            if column not in [
-                "Unnamed: 0",
-                "id",
-                "satisfaction"
-            ]
-        ]
+        total_data = len(train_data) + len(test_data)
 
-        target_counts = train_df["satisfaction"].value_counts()
-
-        satisfied = int(
-            target_counts.get("satisfied", 0)
-        )
-
-        dissatisfied = int(
-            target_counts.get("neutral or dissatisfied", 0)
-        )
-
-        st.subheader("Ringkasan Dataset")
-
-        col1, col2, col3, col4 = st.columns(4)
-
-        col1.metric("Total Data", f"{total_data:,}")
-        col2.metric("Jumlah Atribut", len(feature_columns))
-        col3.metric("Data Latih", f"{len(train_df):,}")
-        col4.metric("Data Uji", f"{len(test_df):,}")
-
-        st.divider()
-
-        st.subheader("Distribusi Tingkat Kepuasan")
-
-        left, right = st.columns([1.2, 1])
-
-        with left:
-            distribution = pd.DataFrame({
-                "Kategori": [
-                    "Satisfied",
-                    "Neutral or Dissatisfied"
+        total_features = len(
+            train_data.drop(
+                columns=[
+                    "Unnamed: 0",
+                    "id",
+                    "satisfaction"
                 ],
-                "Jumlah": [
-                    satisfied,
-                    dissatisfied
-                ]
-            }).set_index("Kategori")
+                errors="ignore"
+            ).columns
+        )
 
-            st.bar_chart(
-                distribution,
-                color="#315A7D"
+        c1, c2, c3, c4 = st.columns(4)
+
+        c1.metric("Total Dataset", f"{total_data:,}")
+        c2.metric("Jumlah Atribut", total_features)
+        c3.metric("Data Training", f"{len(train_data):,}")
+        c4.metric("Data Testing", f"{len(test_data):,}")
+
+        section_title("Distribusi Tingkat Kepuasan")
+
+        satisfied = (
+            train_data["satisfaction"] == "satisfied"
+        ).sum()
+
+        dissatisfied = (
+            train_data["satisfaction"] ==
+            "neutral or dissatisfied"
+        ).sum()
+
+        total = len(train_data)
+
+        col1, col2 = st.columns([1.5, 1])
+
+        with col1:
+
+            horizontal_bar(
+                "Satisfied",
+                f"{satisfied:,} data",
+                satisfied / total * 100
             )
 
-        with right:
-            st.markdown("**Informasi Dataset**")
+            horizontal_bar(
+                "Neutral / Dissatisfied",
+                f"{dissatisfied:,} data",
+                dissatisfied / total * 100,
+                "#68737F"
+            )
 
-            st.write(f"- Data latih: **{len(train_df):,} baris**")
-            st.write(f"- Data uji: **{len(test_df):,} baris**")
-            st.write(f"- Total data: **{total_data:,} baris**")
-            st.write(f"- Atribut prediksi: **{len(feature_columns)}**")
-            st.write("- Target: **satisfaction**")
-            st.write("- Sumber: **Kaggle**")
+        with col2:
 
-        st.divider()
+            st.metric(
+                "Satisfied",
+                f"{satisfied:,}",
+                f"{satisfied / total * 100:.2f}%"
+            )
 
-        st.subheader("Ringkasan Performa Model")
+            st.metric(
+                "Neutral / Dissatisfied",
+                f"{dissatisfied:,}",
+                f"{dissatisfied / total * 100:.2f}%"
+            )
 
-        mlp_accuracy = evaluation_results.loc[
-            evaluation_results["Model"] == "MLP", "Accuracy"
-        ].iloc[0]
+        section_title("Informasi Dataset")
 
-        xgb_accuracy = evaluation_results.loc[
-            evaluation_results["Model"] == "XGBoost", "Accuracy"
-        ].iloc[0]
+        col1, col2 = st.columns(2)
 
-        c1, c2, c3 = st.columns(3)
+        with col1:
+            simple_card(
+                "Sumber Dataset",
+                "Airline Passenger Satisfaction Dataset yang "
+                "diperoleh dari Kaggle. Dataset berisi informasi "
+                "penumpang, karakteristik perjalanan, dan penilaian "
+                "layanan pesawat."
+            )
 
-        c1.metric(
-            "Akurasi MLP",
-            f"{mlp_accuracy:.2%}"
-        )
+        with col2:
+            simple_card(
+                "Tujuan Penelitian",
+                "Membangun model klasifikasi untuk memprediksi "
+                "tingkat kepuasan penumpang berdasarkan karakteristik "
+                "dan pengalaman layanan penerbangan."
+            )
 
-        c2.metric(
-            "Akurasi XGBoost",
-            f"{xgb_accuracy:.2%}",
-            delta=f"{(xgb_accuracy - mlp_accuracy) * 100:.2f} poin persentase"
-        )
+        section_title("Hasil Evaluasi Model")
 
-        c3.metric(
-            "Akurasi Tertinggi",
-            "XGBoost"
-        )
+        col1, col2 = st.columns(2)
+
+        with col1:
+            st.metric(
+                "Akurasi MLP",
+                f"{evaluation_results.iloc[0]['Accuracy'] * 100:.2f}%"
+            )
+
+        with col2:
+            st.metric(
+                "Akurasi XGBoost",
+                f"{evaluation_results.iloc[1]['Accuracy'] * 100:.2f}%"
+            )
 
         st.dataframe(
-            evaluation_results.drop(columns=["Training Time"]).style.format({
+            evaluation_results.style.format({
                 "Accuracy": "{:.2%}",
                 "Precision": "{:.2%}",
                 "Recall": "{:.2%}",
-                "F1-Score": "{:.2%}"
+                "F1-Score": "{:.2%}",
+                "Training Time (s)": "{:.2f}"
             }),
             use_container_width=True,
             hide_index=True
         )
 
 
-# ==================================================
-# 9. HALAMAN PREDIKSI
-# ==================================================
+# =========================================================
+# 12. PREDIKSI
+# =========================================================
 
-elif page == "Prediksi":
+elif menu == "Prediksi":
 
     page_header(
         "Prediksi Kepuasan Penumpang",
-        "Masukkan karakteristik penumpang dan penilaian layanan penerbangan."
+        "Masukkan informasi penumpang dan penilaian layanan "
+        "untuk melakukan klasifikasi menggunakan model Machine Learning."
     )
 
-    if not check_models():
-        st.stop()
+    if preprocessor is None:
 
-    with st.form("prediction_form"):
-
-        st.subheader("1. Informasi Penumpang")
-
-        col1, col2, col3 = st.columns(3)
-
-        with col1:
-            gender = st.selectbox(
-                "Jenis Kelamin",
-                ["Male", "Female"]
-            )
-
-            customer_type = st.selectbox(
-                "Tipe Pelanggan",
-                ["Loyal Customer", "disloyal Customer"]
-            )
-
-        with col2:
-            age = st.number_input(
-                "Usia",
-                min_value=7,
-                max_value=100,
-                value=30
-            )
-
-            travel_type = st.selectbox(
-                "Jenis Perjalanan",
-                ["Business travel", "Personal Travel"]
-            )
-
-        with col3:
-            travel_class = st.selectbox(
-                "Kelas Penerbangan",
-                ["Business", "Eco", "Eco Plus"]
-            )
-
-            flight_distance = st.number_input(
-                "Jarak Penerbangan",
-                min_value=0,
-                max_value=10000,
-                value=1000
-            )
-
-        st.divider()
-
-        st.subheader("2. Penilaian Layanan")
-
-        st.caption(
-            "Berikan penilaian layanan pada skala 0 sampai 5."
+        st.error(
+            "Model belum tersedia. Pastikan preprocessing dan "
+            "training sudah dijalankan."
         )
 
-        service_fields = [
-            ("Inflight wifi service", "Layanan Wi-Fi"),
-            ("Departure/Arrival time convenient", "Kesesuaian waktu penerbangan"),
-            ("Ease of Online booking", "Kemudahan pemesanan online"),
-            ("Gate location", "Lokasi gerbang"),
-            ("Food and drink", "Makanan dan minuman"),
-            ("Online boarding", "Boarding online"),
-            ("Seat comfort", "Kenyamanan kursi"),
-            ("Inflight entertainment", "Hiburan dalam pesawat"),
-            ("On-board service", "Pelayanan di pesawat"),
-            ("Leg room service", "Ruang kaki"),
-            ("Baggage handling", "Penanganan bagasi"),
-            ("Checkin service", "Layanan check-in"),
-            ("Inflight service", "Layanan selama penerbangan"),
-            ("Cleanliness", "Kebersihan")
-        ]
+    else:
 
-        ratings = {}
+        with st.form("prediction_form"):
 
-        rating_col1, rating_col2 = st.columns(2)
+            section_title("Informasi Penumpang")
 
-        for index, (column_name, label) in enumerate(service_fields):
+            c1, c2, c3 = st.columns(3)
 
-            target_col = (
-                rating_col1 if index % 2 == 0
-                else rating_col2
-            )
-
-            with target_col:
-                ratings[column_name] = st.slider(
-                    label,
-                    min_value=0,
-                    max_value=5,
-                    value=3,
-                    key=f"rating_{index}"
+            with c1:
+                gender = st.selectbox(
+                    "Gender",
+                    ["Male", "Female"]
                 )
 
-        st.divider()
+            with c2:
+                customer_type = st.selectbox(
+                    "Customer Type",
+                    [
+                        "Loyal Customer",
+                        "disloyal Customer"
+                    ]
+                )
 
-        st.subheader("3. Informasi Keterlambatan")
+            with c3:
+                age = st.number_input(
+                    "Age",
+                    min_value=7,
+                    max_value=100,
+                    value=30
+                )
 
-        delay_col1, delay_col2 = st.columns(2)
+            c1, c2, c3 = st.columns(3)
 
-        with delay_col1:
-            departure_delay = st.number_input(
-                "Keterlambatan Keberangkatan (menit)",
-                min_value=0,
-                max_value=10000,
-                value=0
+            with c1:
+                travel_type = st.selectbox(
+                    "Type of Travel",
+                    [
+                        "Business travel",
+                        "Personal Travel"
+                    ]
+                )
+
+            with c2:
+                travel_class = st.selectbox(
+                    "Class",
+                    [
+                        "Business",
+                        "Eco",
+                        "Eco Plus"
+                    ]
+                )
+
+            with c3:
+                flight_distance = st.number_input(
+                    "Flight Distance",
+                    min_value=0,
+                    max_value=10000,
+                    value=1000
+                )
+
+            section_title("Penilaian Layanan")
+
+            c1, c2, c3 = st.columns(3)
+
+            with c1:
+
+                wifi = st.slider("Inflight wifi service", 0, 5, 3)
+
+                departure_convenient = st.slider(
+                    "Departure/Arrival time convenient",
+                    0, 5, 3
+                )
+
+                online_booking = st.slider(
+                    "Ease of Online booking",
+                    0, 5, 3
+                )
+
+                gate = st.slider("Gate location", 0, 5, 3)
+
+                food = st.slider("Food and drink", 0, 5, 3)
+
+                boarding = st.slider("Online boarding", 0, 5, 3)
+
+            with c2:
+
+                seat = st.slider("Seat comfort", 0, 5, 3)
+
+                entertainment = st.slider(
+                    "Inflight entertainment",
+                    0, 5, 3
+                )
+
+                onboard = st.slider(
+                    "On-board service",
+                    0, 5, 3
+                )
+
+                legroom = st.slider(
+                    "Leg room service",
+                    0, 5, 3
+                )
+
+                baggage = st.slider(
+                    "Baggage handling",
+                    0, 5, 3
+                )
+
+                checkin = st.slider(
+                    "Checkin service",
+                    0, 5, 3
+                )
+
+            with c3:
+
+                inflight = st.slider(
+                    "Inflight service",
+                    0, 5, 3
+                )
+
+                cleanliness = st.slider(
+                    "Cleanliness",
+                    0, 5, 3
+                )
+
+                departure_delay = st.number_input(
+                    "Departure Delay (Minutes)",
+                    min_value=0,
+                    max_value=10000,
+                    value=0
+                )
+
+                arrival_delay = st.number_input(
+                    "Arrival Delay (Minutes)",
+                    min_value=0,
+                    max_value=10000,
+                    value=0
+                )
+
+            section_title("Model Klasifikasi")
+
+            model_choice = st.selectbox(
+                "Pilih Model",
+                ["XGBoost", "MLP"]
             )
 
-        with delay_col2:
-            arrival_delay = st.number_input(
-                "Keterlambatan Kedatangan (menit)",
-                min_value=0,
-                max_value=10000,
-                value=0
+            submitted = st.form_submit_button(
+                "Proses Prediksi",
+                use_container_width=True
             )
 
-        st.divider()
+        if submitted:
 
-        st.subheader("4. Model Klasifikasi")
+            input_data = {
+                "Gender": gender,
+                "Customer Type": customer_type,
+                "Age": age,
+                "Type of Travel": travel_type,
+                "Class": travel_class,
+                "Flight Distance": flight_distance,
+                "Inflight wifi service": wifi,
+                "Departure/Arrival time convenient": departure_convenient,
+                "Ease of Online booking": online_booking,
+                "Gate location": gate,
+                "Food and drink": food,
+                "Online boarding": boarding,
+                "Seat comfort": seat,
+                "Inflight entertainment": entertainment,
+                "On-board service": onboard,
+                "Leg room service": legroom,
+                "Baggage handling": baggage,
+                "Checkin service": checkin,
+                "Inflight service": inflight,
+                "Cleanliness": cleanliness,
+                "Departure Delay in Minutes": departure_delay,
+                "Arrival Delay in Minutes": arrival_delay
+            }
 
-        selected_model = st.selectbox(
-            "Pilih Model",
-            ["XGBoost", "MLP"]
-        )
+            try:
 
-        submitted = st.form_submit_button(
-            "Proses Prediksi",
-            type="primary",
-            use_container_width=True
-        )
+                prediction, probability = predict_passenger(
+                    input_data,
+                    model_choice
+                )
 
-    if submitted:
-
-        input_values = {
-            "Gender": gender,
-            "Customer Type": customer_type,
-            "Age": age,
-            "Type of Travel": travel_type,
-            "Class": travel_class,
-            "Flight Distance": flight_distance,
-            **ratings,
-            "Departure Delay in Minutes": departure_delay,
-            "Arrival Delay in Minutes": arrival_delay
-        }
-
-        input_df = pd.DataFrame([input_values])
-
-        try:
-            prediction, probability = predict_passenger(
-                input_df,
-                selected_model
-            )
-
-            st.divider()
-            st.subheader("Hasil Prediksi")
-
-            result_col, probability_col = st.columns(2)
-
-            with result_col:
-                st.markdown("**Kategori Kepuasan**")
+                st.markdown("""
+                    <div class="result-box">
+                        <div class="result-heading">
+                            HASIL PREDIKSI
+                        </div>
+                    </div>
+                """, unsafe_allow_html=True)
 
                 if prediction == 1:
-                    st.success("SATISFIED")
-                    st.write(
-                        "Penumpang diprediksi merasa puas."
-                    )
+                    st.success("Prediksi: Satisfied (Puas)")
                 else:
-                    st.warning("NEUTRAL OR DISSATISFIED")
-                    st.write(
-                        "Penumpang diprediksi netral atau tidak puas."
+                    st.warning(
+                        "Prediksi: Neutral / Dissatisfied "
+                        "(Netral / Tidak Puas)"
                     )
 
-            with probability_col:
-                st.markdown("**Probabilitas Kelas Satisfied**")
+                st.markdown(
+                    f'<div class="result-number">'
+                    f'{probability * 100:.2f}%'
+                    f'</div>',
+                    unsafe_allow_html=True
+                )
 
-                st.metric(
-                    "Probabilitas",
-                    f"{probability:.2%}"
+                st.caption(
+                    "Probabilitas untuk kategori Satisfied"
                 )
 
                 st.progress(
                     float(np.clip(probability, 0, 1))
                 )
 
-            st.divider()
+                section_title("Probabilitas Prediksi")
 
-            st.markdown("**Rincian Probabilitas Prediksi**")
-
-            probability_data = pd.DataFrame({
-                "Kategori": [
-                    "Neutral or Dissatisfied",
-                    "Satisfied"
-                ],
-                "Probabilitas (%)": [
-                    (1 - probability) * 100,
+                horizontal_bar(
+                    "Satisfied",
+                    f"{probability * 100:.2f}%",
                     probability * 100
-                ]
-            })
+                )
 
-            st.bar_chart(
-                probability_data,
-                x="Kategori",
-                y="Probabilitas (%)",
-                horizontal=True,
-                color="#315A7D"
-            )
+                horizontal_bar(
+                    "Neutral / Dissatisfied",
+                    f"{(1 - probability) * 100:.2f}%",
+                    (1 - probability) * 100,
+                    "#68737F"
+                )
 
-            st.caption(
-                "Grafik menunjukkan persentase probabilitas "
-                "untuk masing-masing kategori kepuasan."
-            )
+                st.caption(
+                    f"Model yang digunakan: {model_choice}"
+                )
 
-            st.caption(
-                f"Model yang digunakan: {selected_model}. "
-                "Hasil merupakan estimasi berdasarkan data masukan."
-            )
+            except Exception as e:
 
-        except Exception as error:
-            st.error("Prediksi tidak berhasil diproses.")
-            st.code(str(error))
-
-            st.info(
-                "Periksa kesesuaian nama kolom input dengan "
-                "kolom yang digunakan saat preprocessing."
-            )
+                st.error(
+                    f"Terjadi kesalahan saat prediksi: {e}"
+                )
 
 
-# ==================================================
-# 10. HALAMAN EVALUASI MODEL
-# ==================================================
+# =========================================================
+# 13. EVALUASI MODEL
+# =========================================================
 
-elif page == "Evaluasi Model":
+elif menu == "Evaluasi Model":
 
     page_header(
         "Evaluasi Model",
-        "Perbandingan performa MLP dan XGBoost berdasarkan hasil pengujian."
+        "Perbandingan performa model MLP dan XGBoost "
+        "berdasarkan hasil pengujian."
     )
-
-    st.subheader("Perbandingan Metrik Evaluasi")
 
     selected_metric = st.selectbox(
         "Pilih Metrik Evaluasi",
@@ -585,18 +1095,19 @@ elif page == "Evaluasi Model":
         ]
     )
 
-    chart_data = evaluation_results[
-        ["Model", selected_metric]
-    ].set_index("Model")
-
-    st.bar_chart(
-        chart_data,
-        color="#315A7D"
+    section_title(
+        f"Perbandingan {selected_metric}"
     )
 
-    st.divider()
+    for _, row in evaluation_results.iterrows():
 
-    st.subheader("Tabel Hasil Evaluasi")
+        horizontal_bar(
+            row["Model"],
+            f"{row[selected_metric] * 100:.2f}%",
+            row[selected_metric] * 100
+        )
+
+    section_title("Tabel Hasil Evaluasi")
 
     st.dataframe(
         evaluation_results.style.format({
@@ -604,141 +1115,195 @@ elif page == "Evaluasi Model":
             "Precision": "{:.2%}",
             "Recall": "{:.2%}",
             "F1-Score": "{:.2%}",
-            "Training Time": "{:.2f} detik"
+            "Training Time (s)": "{:.2f}"
         }),
         use_container_width=True,
         hide_index=True
     )
 
-    st.divider()
+    section_title("Confusion Matrix")
 
-    st.subheader("Confusion Matrix")
+    selected_model = st.selectbox(
+        "Pilih Model",
+        ["MLP", "XGBoost"]
+    )
+
+    cm = confusion_matrices[selected_model]
+
+    cm_df = pd.DataFrame(
+        cm,
+        index=[
+            "Aktual: Neutral / Dissatisfied",
+            "Aktual: Satisfied"
+        ],
+        columns=[
+            "Prediksi: Neutral / Dissatisfied",
+            "Prediksi: Satisfied"
+        ]
+    )
+
+    st.dataframe(
+        cm_df,
+        use_container_width=True
+    )
 
     st.caption(
-        "Confusion matrix menunjukkan perbandingan antara "
-        "kelas aktual dan kelas hasil prediksi pada data uji."
+        "Baris menunjukkan kelas aktual dan kolom menunjukkan "
+        "kelas prediksi."
     )
+
+    section_title("Penjelasan Metrik")
 
     col1, col2 = st.columns(2)
 
     with col1:
-        st.markdown("**Multilayer Perceptron (MLP)**")
-        st.dataframe(
-            confusion_matrices["MLP"],
-            use_container_width=True
+
+        simple_card(
+            "Accuracy",
+            "Mengukur proporsi seluruh prediksi yang benar "
+            "dibandingkan dengan keseluruhan data."
+        )
+
+        simple_card(
+            "Precision",
+            "Mengukur ketepatan model ketika memprediksi "
+            "kategori Satisfied."
         )
 
     with col2:
-        st.markdown("**XGBoost**")
-        st.dataframe(
-            confusion_matrices["XGBoost"],
-            use_container_width=True
+
+        simple_card(
+            "Recall",
+            "Mengukur kemampuan model menemukan data yang "
+            "sebenarnya termasuk kategori Satisfied."
         )
 
-    st.divider()
+        simple_card(
+            "F1-Score",
+            "Merupakan rata-rata harmonis antara Precision dan Recall."
+        )
 
-    st.subheader("Penjelasan Metrik")
+    section_title("Kesimpulan")
 
-    st.markdown("""
-    - **Accuracy:** Proporsi seluruh prediksi yang benar.
-    - **Precision:** Ketepatan model dalam memprediksi kelas positif.
-    - **Recall:** Kemampuan model menemukan data kelas positif.
-    - **F1-Score:** Keseimbangan antara precision dan recall.
-    - **Confusion Matrix:** Tabel yang memperlihatkan jumlah prediksi benar dan salah pada setiap kelas.
+    st.write("""
+    Berdasarkan hasil pengujian, XGBoost memperoleh nilai Accuracy,
+    Recall, dan F1-Score sedikit lebih tinggi dibandingkan MLP.
+    XGBoost juga memiliki waktu pelatihan yang lebih singkat.
+
+    Sementara itu, MLP memperoleh nilai Precision sedikit lebih tinggi.
+    Kedua model menunjukkan performa klasifikasi yang baik dengan
+    keunggulan pada metrik yang berbeda.
     """)
 
-    st.divider()
 
-    st.subheader("Kesimpulan Evaluasi")
+# =========================================================
+# 14. TENTANG
+# =========================================================
 
-    st.write(
-        "Berdasarkan hasil pengujian pada data uji, "
-        "XGBoost memperoleh accuracy sebesar 96,34%, "
-        "sedangkan MLP memperoleh accuracy sebesar 96,13%."
-    )
-
-    st.write(
-        "XGBoost juga memperoleh nilai recall dan F1-Score "
-        "yang sedikit lebih tinggi. Sementara itu, MLP memiliki "
-        "nilai precision sedikit lebih tinggi."
-    )
-
-    st.info(
-        "Berdasarkan hasil eksperimen ini, XGBoost memiliki "
-        "performa keseluruhan yang sedikit lebih baik."
-    )
-
-
-# ==================================================
-# 11. HALAMAN TENTANG
-# ==================================================
-
-elif page == "Tentang":
+elif menu == "Tentang":
 
     page_header(
         "Tentang Penelitian",
-        "Informasi mengenai sistem dan metode yang digunakan."
+        "Informasi mengenai penelitian klasifikasi tingkat "
+        "kepuasan penumpang pesawat."
     )
 
-    st.subheader(
-        "Klasifikasi Tingkat Kepuasan Penumpang Pesawat"
-    )
+    section_title("Deskripsi Penelitian")
 
-    st.write(
-        "Penelitian ini mengembangkan sistem klasifikasi untuk "
-        "memperkirakan tingkat kepuasan penumpang pesawat berdasarkan "
-        "karakteristik penumpang, jenis perjalanan, kelas penerbangan, "
-        "penilaian layanan, serta informasi keterlambatan penerbangan."
-    )
+    st.write("""
+    Penelitian ini membahas klasifikasi tingkat kepuasan penumpang
+    pesawat menggunakan algoritma Multilayer Perceptron (MLP) dan
+    Extreme Gradient Boosting (XGBoost).
 
-    st.divider()
+    Sistem digunakan untuk memprediksi apakah seorang penumpang
+    termasuk kategori puas (Satisfied) atau netral/tidak puas
+    (Neutral or Dissatisfied) berdasarkan karakteristik penumpang,
+    informasi perjalanan, dan penilaian layanan penerbangan.
+    """)
 
-    st.subheader("Metode yang Digunakan")
+    section_title("Metode yang Digunakan")
 
     col1, col2 = st.columns(2)
 
     with col1:
-        st.markdown("**Multilayer Perceptron (MLP)**")
 
-        st.write(
-            "MLP merupakan jaringan saraf tiruan yang mempelajari "
-            "pola hubungan antara atribut masukan dan kategori kepuasan."
+        simple_card(
+            "Multilayer Perceptron (MLP)",
+            "Algoritma jaringan saraf tiruan yang terdiri dari "
+            "beberapa lapisan neuron untuk mempelajari pola hubungan "
+            "antara fitur input dan target klasifikasi."
         )
 
     with col2:
-        st.markdown("**Extreme Gradient Boosting (XGBoost)**")
 
-        st.write(
-            "XGBoost merupakan metode ensemble berbasis boosting "
-            "yang membangun model secara bertahap untuk meningkatkan "
-            "kemampuan prediksi."
+        simple_card(
+            "XGBoost",
+            "Algoritma ensemble learning berbasis decision tree "
+            "yang menggabungkan beberapa model secara bertahap "
+            "untuk meningkatkan performa klasifikasi."
         )
 
-    st.divider()
+    section_title("Dataset")
 
-    st.subheader("Informasi Dataset")
+    st.write("""
+    Dataset yang digunakan adalah Airline Passenger Satisfaction
+    yang bersumber dari Kaggle.
 
-    st.write(
-        "Dataset yang digunakan adalah Airline Passenger Satisfaction, "
-        "yang berisi informasi penumpang dan penilaian terhadap "
-        "layanan penerbangan."
-    )
+    Dataset mencakup informasi demografis penumpang, karakteristik
+    perjalanan, serta penilaian terhadap berbagai layanan maskapai.
+    """)
 
     st.markdown(
-        "[Sumber Dataset – Kaggle](https://www.kaggle.com/datasets/teejmahal20/airline-passenger-satisfaction)"
+        "[Sumber dataset: Kaggle - Airline Passenger Satisfaction]"
+        "(https://www.kaggle.com/datasets/teejmahal20/airline-passenger-satisfaction)"
     )
 
-    st.caption(
-        "Aplikasi ini dibuat untuk keperluan praktikum Pembelajaran Mesin."
-    )
+    section_title("Teknologi")
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        simple_card(
+            "Python",
+            "Bahasa pemrograman untuk pengolahan data dan "
+            "pengembangan model."
+        )
+
+    with col2:
+        simple_card(
+            "TensorFlow & Scikit-learn",
+            "Library untuk preprocessing data dan pengembangan "
+            "model Machine Learning."
+        )
+
+    with col3:
+        simple_card(
+            "Streamlit",
+            "Framework Python untuk membangun aplikasi berbasis web."
+        )
+
+    section_title("Identitas Proyek")
+
+    st.write("""
+    **Judul:** Klasifikasi Tingkat Kepuasan Penumpang Pesawat
+    Menggunakan Multilayer Perceptron dan XGBoost Berbasis Web
+
+    **Nama:** Muhammad Rayya Anugrahing Gusty
+
+    **Kegiatan:** Ujian Akhir Praktikum Machine Learning
+    """)
 
 
-# ==================================================
-# 12. FOOTER
-# ==================================================
+# =========================================================
+# 15. FOOTER
+# =========================================================
 
-st.divider()
+if menu != "Beranda":
 
-st.caption(
-    "Airline Passenger Satisfaction | Sistem Klasifikasi Machine Learning"
-)
+    st.markdown("""
+    <div class="footer">
+        UJIAN AKHIR PRAKTIKUM MACHINE LEARNING
+        <br><br>
+        AIRLINE PASSENGER SATISFACTION CLASSIFICATION
+    </div>
+    """, unsafe_allow_html=True)
