@@ -1,3 +1,7 @@
+Nama : Muhammad Rayya Anugrahing Gusty
+Nim : 202310370311298
+Link Webksite : https://airline-satisfaction-mlp-xgb.streamlit.app/
+
 # Klasifikasi Tingkat Kepuasan Penumpang Pesawat Menggunakan Multilayer Perceptron dan XGBoost Berbasis Web
 
 ## Deskripsi Project
